@@ -1,0 +1,142 @@
+#include 'totvs.ch'
+#include 'tlpp-core.th'
+
+namespace curso.api.endereco
+
+/*/{Protheus.doc} U_GETENDERECO
+    Retorna a lista de UF's do Brasil.
+    @type  Function
+    @author Klaus Wolfgram
+    @since 08/09/2025
+    @version 1.0
+    /*/
+
+    @get('/curso/api/endereco/')
+Function U_GETENDERECO()
+
+    Local cResult   := ''   as character
+    Local cQuery    := ''   as character
+    Local cWhere    := ''   as character
+    Local cUF       := ''   as character
+    Local cSearch   := ''   as character
+    Local cOrder    := ''   as character
+    Local cFilter   := ''   as character
+    Local nPage     := 1    as variant
+    Local nPageSize := 9999 as variant
+    Local oQuery    := nil  as object
+    Local err       := nil  as object
+    Local cMsgErr   := ''   as character
+    Local cBody     := ''   as character
+    Local jBody     := nil  as json
+    Local cRecurso  := ''   as character
+
+    try
+
+        err         := errorClass():new()
+
+        cBody       := oRest:getBodyRequest()
+
+        jBody       := jsonObject():new()
+        jBody:fromJson(cBody)
+
+        jHeader     := oRest:getHeaderRequest()
+        jPath       := oRest:getPathParamsRequest()
+        jQuery      := oRest:getQueryRequest()
+        jResult     := jsonObject():new()
+
+        cUF         := upper(alltrim(if(empty(jQuery['uf'          ]),''      ,jQuery['uf'        ])))
+        cCidade     := upper(alltrim(if(empty(jQuery['cidade'      ]),''      ,jQuery['cidade'    ])))
+        cSearch     := upper(alltrim(if(empty(jQuery['search'      ]),''      ,jQuery['search'    ])))
+        cFilter     := upper(alltrim(if(empty(jQuery['filter'      ]),''      ,jQuery['filter'    ])))
+        cOrder      := upper(alltrim(if(empty(jQuery['order'       ]),''      ,jQuery['order'     ])))
+
+        nPage       := if(empty(jQuery['page'        ]),'1'     ,jQuery['page'      ]) ; nPage       := val(nPage    )
+        nPageSize   := if(empty(jQuery['pageSize'    ]),'9999'  ,jQuery['pageSize'  ]) ; nPageSize   := val(nPageSize)         
+
+        cRecurso    := upper(alltrim(alltrim(jQuery['recurso'])))
+        oQuery      := fwAdapterBaseV2():new('GET',.T.)
+
+        IF cRecurso == 'UF'
+
+            oQuery:addMapFields('uf'        ,'X5_CHAVE'   ,.T.,.T.)
+            oQuery:addMapFields('descricao' ,'X5_DESCRI'  ,.T.,.T.)
+
+            cQuery := "SELECT * FROM ("
+            cQuery += "SELECT #QueryFields# "
+            cQuery += CRLF + "FROM " + retSQLName("SX5") + " SX5 "
+            cQuery += CRLF + "WHERE #QueryWhere#"
+            cQuery += CRLF + ") AS UF "
+
+            cWhere := "SX5.D_E_L_E_T_ = ' ' "        
+            cWhere += "AND X5_TABELA = '12' "
+
+            IF !empty(cSearch)
+                cWhere += "AND (X5_CHAVE LIKE '%" + cSearch + "%' OR X5_DESCRI LIKE '%" + cSearch + "%') "
+            EndIF      
+
+            IF !empty(cFilter)
+                cWhere += "AND (X5_CHAVE LIKE '%" + cFilter + "%' OR X5_DESCRI LIKE '%" + cFilter + "%') "
+            EndIF
+
+            cOrder := "X5_CHAVE"        
+
+        ElseIF cRecurso == 'CIDADE'
+
+            oQuery:addMapFields('uf'        ,'CC2_EST'     ,.T.,.T.)
+            oQuery:addMapFields('codigo'    ,'CC2_CODMUN'  ,.T.,.T.)
+            oQuery:addMapFields('cidade'    ,'CC2_MUN'     ,.T.,.T.)
+
+            cQuery := "SELECT * FROM ("
+            cQuery += "SELECT #QueryFields# "
+            cQuery += CRLF + "FROM " + retSQLName("CC2") + " CC2 "
+            cQuery += CRLF + "WHERE #QueryWhere#"
+            cQuery += CRLF + ") AS CIDADES "
+            
+            cWhere := "CC2.D_E_L_E_T_ = ' ' "        
+
+            IF !empty(cUF)
+                cWhere += "AND CC2_EST LIKE '%" + cUF + "%' "
+            EndIF
+
+            IF !empty(cCidade)
+                cWhere += "(AND CC2_MUN LIKE '%" + cCidade + "%' OR CC2_CODMUN LIKE '%" + cCidade + "%') "
+            EndIF
+
+            IF !empty(cSearch)
+                cWhere += "AND (CC2_MUN LIKE '%" + cSearch + "%' OR CC2_CODMUN LIKE '%" + cSearch + "%' OR CC2_EST LIKE '%" + cSearch + "%') "
+            EndIF
+
+            IF !empty(cFilter)
+                cWhere += "AND (CC2_MUN LIKE '%" + cFilter + "%' OR CC2_CODMUN LIKE '%" + cFilter + "%' OR CC2_EST LIKE '%" + cFilter + "%') "
+            EndIF
+
+            cOrder := "CC2_MUN"            
+
+        EndIF
+
+        oQuery:setQuery(cQuery)
+        oQuery:setWhere(cWhere)
+        oQuery:setOrder(cOrder)
+        oQuery:setPageSize(nPageSize)
+        oQuery:setPage(nPage)            
+
+        IF oQuery:execute()
+            oQuery:fillGetResponse()
+            cResult := oQuery:getJsonResponse()
+        EndIF 
+
+        oRest:setResponse(cResult)        
+
+    catch e
+
+        IF !empty(e:description)
+            cMsgErr := alltrim(e:description)
+
+            IF !empty(e:errorstack)
+                cMsgErr += CRLF + CRLF + 'Stack: ' + CRLF + LEFT(e:errorstack, 500)
+            EndIF
+        EndIF
+
+    endtry
+    
+Return .T.

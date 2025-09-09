@@ -1,0 +1,10 @@
+<po-page-default>
+    <po-dynamic-form 
+    #formNewProspect 
+    [p-fields]="fields" 
+    [p-validate-fields]="['uf']"/>
+
+    <div class="po-row">
+        <po-button class="po-md-3" p-label="Confirmar" (p-click)="confirmForm(formNewProspect.form.value)"/>
+    </div>
+</po-page-default>
